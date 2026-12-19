@@ -1837,8 +1837,33 @@ base_path(int dirfd, const char *path, int leave_last) {
 		return NULL;
 
 	if (!*path) {
-		if (dirfd != -1 && dirfd != AT_FDCWD)
-			return fd_path(dirfd);
+		if (dirfd != -1 && dirfd != AT_FDCWD) {
+			char *fdpath = fd_path(dirfd);
+			if (fdpath)
+				return fdpath;
+			if (dirfd >= 0) {
+				/* The descriptor was not opened through the
+				 * wrappers (raw syscall, inherited, ...), so
+				 * there is no recorded path; the kernel's
+				 * name for the descriptor is the next best
+				 * thing. A file with no remaining links is
+				 * reported with a " (deleted)" suffix, and
+				 * that path no longer names it, so leave it
+				 * unknown as before.
+				 */
+				char procfd[64];
+				char target[PATH_MAX];
+				ssize_t len;
+				snprintf(procfd, sizeof(procfd), "/proc/self/fd/%d", dirfd);
+				len = readlink(procfd, target, sizeof(target) - 1);
+				if (len > 0 && target[0] == '/' &&
+						(len < 10 || strcmp(target + len - 10, " (deleted)"))) {
+					target[len] = '\0';
+					return strdup(target);
+				}
+			}
+			return NULL;
+		}
 		return "";
 	}
 

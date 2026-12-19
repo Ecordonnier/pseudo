@@ -427,7 +427,13 @@ class Function:
                     "\t\t\terrno = EFAULT;\n"
                     "\t\t\t%s -1;\n"
                     "\t\t\tgoto quick_exit;\n"
-                    "\t\t}\n" % (path, self.rc_assign()))
+                    "\t\t}\n"
+                    # A null path surviving the EFAULT check names dirfd
+                    # itself, like an empty one; treat it as empty so the
+                    # canonicalization resolves it through dirfd.
+                    "if (%s == NULL) {\n"
+                    "\t\t\t%s = \"\";\n"
+                    "\t\t}\n" % (path, self.rc_assign(), path, path))
             if self.preserve_paths and self.noignore_path:
                 # path_int is only read by the ignore_paths() check
                 continue
