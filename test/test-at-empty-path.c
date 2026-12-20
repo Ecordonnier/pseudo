@@ -143,6 +143,26 @@ main(void)
     if (rc)
         return rc;
 
+    /* A descriptor with no path at all: a pipe. The kernel's name for
+     * it (pipe:[...]) does not start with '/', so no database path can
+     * be resolved; the calls must still succeed, and quietly (the
+     * wrapper script fails on the error this used to print). */
+    int pipefd[2];
+    if (pipe(pipefd) != 0) {
+        perror("pipe");
+        return 1;
+    }
+    if (statx(pipefd[0], "", AT_EMPTY_PATH, STATX_BASIC_STATS, &sx) != 0) {
+        perror("statx pipe");
+        return 1;
+    }
+    if (statx(pipefd[0], NULL, AT_EMPTY_PATH, STATX_BASIC_STATS, &sx) != 0) {
+        perror("statx pipe NULL");
+        return 1;
+    }
+    close(pipefd[0]);
+    close(pipefd[1]);
+
     close(fd);
     close(pfd);
     unlink(file);

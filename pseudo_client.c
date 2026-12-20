@@ -828,8 +828,21 @@ pseudo_root_path(const char *func, int line, int dirfd, const char *path, int le
 	rc = base_path(dirfd, path, leave_last);
 	pseudo_magic();
 	if (!rc) {
-		pseudo_error("couldn't allocate absolute path for '%s'.\n",
-			path ? path : "null");
+		/* An empty path (or a null one, which the statx wrapper
+		 * rewrites to empty) names dirfd itself, and there is not
+		 * always a path for that descriptor: pseudo may have none
+		 * for descriptors opened behind the wrappers, and a pipe or
+		 * socket has none at all.  The lookup failing is expected
+		 * then; the operation proceeds without a path, with the
+		 * server falling back to a lookup by device and inode, so
+		 * don't report it to the caller as an error.
+		 */
+		if (path && *path)
+			pseudo_error("couldn't allocate absolute path for '%s'.\n",
+				path);
+		else
+			pseudo_debug(PDBGF_PATH, "couldn't allocate absolute path for '%s'.\n",
+				path ? path : "null");
 	}
 	pseudo_debug(PDBGF_CHROOT, "root_path [%s, %d]: '%s' from '%s'\n",
 		func, line,
